@@ -1,0 +1,16 @@
+name: fortrabbit
+
+project_files:
+  - providers/fortrabbit.yaml
+
+# v1.25.1 stops printing "No files_pull_command provided" for providers that only import files.
+ddev_version_constraint: '>= v1.25.1'
+
+post_install_actions:
+  - |
+    #ddev-description:Show the next steps
+    echo "Next: frbit auth login, frbit link <env-id> in the project root, then ddev pull fortrabbit."
+    if [ -z "${DDEV_FILES_DIRS:-}" ]; then
+      echo "This project has no upload_dirs. Without it, ddev pull fortrabbit copies the database only."
+      echo "List the upload folders of the project, relative to the docroot: ddev config --upload-dirs=<folder>[,<folder>]"
+    fi

@@ -1,0 +1,33 @@
+#ddev-generated
+# fortrabbit provider for `ddev pull fortrabbit`.
+# Every step runs on the host with the installed frbit CLI, its sign-in and your SSH keys.
+# frbit finds the environment itself: FORTRABBIT_ENVIRONMENT, .fortrabbit/environments.yml, or the branch of a connected repository.
+# To keep your own changes on `ddev add-on get`, delete the first line of this file.
+
+auth_command:
+  service: host
+  command: |
+    set -eu -o pipefail
+    command -v frbit >/dev/null || { echo "fortrabbit: frbit is not installed, see https://docs.fortrabbit.com/platform/automation/cli"; exit 1; }
+    # Fails when signed out or when nothing is linked; bare `frbit link` would start the picker instead.
+    frbit link --json >/dev/null || { echo "fortrabbit: frbit could not resolve the environment, see the message above. Sign in with frbit auth login and link with frbit link <env-id> in the project root."; exit 1; }
+
+db_pull_command:
+  service: host
+  command: |
+    set -eu -o pipefail
+    frbit db pull --output .ddev/.downloads/db.sql.gz --force
+
+files_import_command:
+  service: host
+  command: |
+    set -eu -o pipefail
+    if [ -z "${DDEV_FILES_DIRS:-}" ]; then
+      echo "fortrabbit: no upload_dirs set, so no files were pulled. List the upload folders of the project, relative to the docroot: ddev config --upload-dirs=<folder>[,<folder>]"
+      exit 0
+    fi
+    IFS=, read -ra dirs <<< "${DDEV_FILES_DIRS}"
+    for dir in "${dirs[@]}"; do
+      dir="${dir#/var/www/html/}"
+      frbit files pull -- "$dir" || { echo "fortrabbit: copying $dir failed. Check that upload_dirs lists the upload folders of the project and that they exist on the environment."; exit 1; }
+    done

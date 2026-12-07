@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Fake frbit for the add-on tests: records every call and answers like the real CLI.
+set -eu -o pipefail
+echo "frbit $*" >>"${FAKE_FRBIT_LOG:?}"
+
+case "$1 ${2:-}" in
+  "link --json")
+    if [ "${FAKE_FRBIT_LINKED:-1}" != 1 ]; then
+      echo "no environment to link; pass the environment ID: frbit link <env-id>" >&2
+      exit 1
+    fi
+    echo '{"environment":"en-test11","source":"env","name":"production","sshHost":"en-test11@ssh.eu-w1a.frbit.app","region":"eu-w1a"}'
+    ;;
+  "db pull")
+    shift 2
+    output=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --output) output="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    printf 'CREATE TABLE fortrabbit_pulled (id INT);\nINSERT INTO fortrabbit_pulled VALUES (42);\n' | gzip >"${output:?}"
+    ;;
+  "files pull")
+    shift 2
+    [ "${1:-}" = "--" ] && shift
+    path="${1:?}"
+    if [ "$path" = "${FAKE_FRBIT_MISSING:-}" ]; then
+      echo "rsync: [sender] link_stat \"/data/www/$path\" failed: No such file or directory (2)" >&2
+      exit 1
+    fi
+    mkdir -p -- "$path"
+    echo "from fortrabbit" >"$path/pulled.txt"
+    ;;
+  *)
+    echo "fake frbit: unexpected call: $*" >&2
+    exit 2
+    ;;
+esac
