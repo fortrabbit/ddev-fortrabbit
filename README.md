@@ -64,4 +64,4 @@ To pull from another environment than the linked one, pass its ID: `ddev pull fo
 
 ## Credits
 
-Maintained by [fortrabbit](https://github.com/fortrabbit). The code, the tests and this README are written with [Claude Code](https://claude.com/claude-code).
+Maintained by [fortrabbit](https://github.com/fortrabbit). The code, the tests and this README are written with [Claude Code](https://claude.com/claude-code). Nobody reviews the code by hand. Automated tests check every change against DDEV.
