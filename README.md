@@ -34,8 +34,7 @@ Changed files are overwritten on the receiving side; files are never deleted. Ne
 4. Tell DDEV where the uploads live, relative to the docroot, then restart. In Craft CMS, the filesystems of the volumes set them. List every one; without them, only the database is copied:
 
    ```shell
-   ddev config --upload-dirs=../storage/app/public    # Craft CMS 6 public disk, outside the docroot
-   ddev config --upload-dirs=assets,files             # several folders inside the docroot
+   ddev config --upload-dirs=<folder>[,<folder>]
    ddev restart
    ```
 
