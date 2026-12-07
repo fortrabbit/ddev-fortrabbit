@@ -6,8 +6,8 @@
 
 `ddev pull fortrabbit` and `ddev push fortrabbit` for PHP apps hosted on [fortrabbit](https://www.fortrabbit.com): they copy the database and the upload folders between a fortrabbit environment and a local [DDEV](https://ddev.com) project. For Craft CMS projects, the add-on takes the place of Craft Copy.
 
-> [!WARNING]
-> **Experimental, and written with [Claude Code](https://claude.com/claude-code).** The add-on changes without notice. Try it on a copy of the project and a staging environment first, and tell us what breaks in the [issues](https://github.com/fortrabbit/ddev-fortrabbit/issues).
+> [!NOTE]
+> **Early version, written with [Claude Code](https://claude.com/claude-code).** Commands may still change. Try the first push on a staging environment, and report problems in the [issues](https://github.com/fortrabbit/ddev-fortrabbit/issues).
 
 ## About
 
@@ -18,7 +18,7 @@ Every step runs on the local computer with the [frbit CLI](https://docs.fortrabb
 | `ddev pull fortrabbit` | `frbit db pull`, imported into DDEV | `frbit files pull` for each folder in `upload_dirs` |
 | `ddev push fortrabbit` | exported from DDEV, `frbit db push` | `frbit files push` for each folder in `upload_dirs` |
 
-Changed files are overwritten on the receiving side; files are never deleted. Neither command moves the code, which is deployed from Git. The add-on stores no credentials.
+Changed files are overwritten, none are deleted. Neither command moves the code, which is deployed from Git. The add-on stores no credentials.
 
 ## Requirements
 
@@ -66,4 +66,4 @@ To use another environment than the linked one, pass its ID: `ddev push fortrabb
 
 ## Credits
 
-Maintained by [fortrabbit](https://github.com/fortrabbit). The code, the tests and this README are written with [Claude Code](https://claude.com/claude-code). Nobody reviews the code by hand. Automated tests check every change against DDEV.
+Maintained by [fortrabbit](https://github.com/fortrabbit). The code, the tests and this README are written with [Claude Code](https://claude.com/claude-code). Nobody reviews the code by hand. Automated tests check every change against DDEV; before a release, we test pull and push by hand on a fortrabbit trial.
