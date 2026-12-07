@@ -4,16 +4,20 @@
 
 # DDEV fortrabbit
 
-Pull the database and the uploads of a [fortrabbit](https://www.fortrabbit.com) environment into a local [DDEV](https://ddev.com) project:
-
-```sh
-ddev pull fortrabbit
-```
+`ddev pull fortrabbit` for PHP apps hosted on [fortrabbit](https://www.fortrabbit.com): it copies the database and the upload folders of a fortrabbit environment into a local [DDEV](https://ddev.com) project. Nothing is written to fortrabbit. For Craft CMS projects, it takes the place of Craft Copy.
 
 > [!WARNING]
-> **Experimental.** This add-on is new and changes without notice. It only pulls: nothing is written to fortrabbit. Try it on a copy of your project first, and tell us what breaks in the [issues](https://github.com/fortrabbit/ddev-fortrabbit/issues).
+> **Experimental.** This add-on is new and changes without notice. Try it on a copy of your project first, and tell us what breaks in the [issues](https://github.com/fortrabbit/ddev-fortrabbit/issues).
 
-The add-on calls the [frbit CLI](https://docs.fortrabbit.com/platform/automation/cli) on your computer, with its sign-in and your SSH key. It ships no CLI of its own.
+## The three steps of a pull
+
+`ddev pull fortrabbit` runs three steps on your computer, each with the [frbit CLI](https://docs.fortrabbit.com/platform/automation/cli):
+
+1. Checks that frbit is installed and signed in, and finds the environment: the one linked with `frbit link`, or the one deploying the current branch of a connected repository.
+2. Dumps the environment's database with `frbit db pull` and imports it into DDEV, replacing the local database.
+3. Copies every folder listed in DDEV's `upload_dirs` with `frbit files pull`, rsync over SSH. Changed files are overwritten; local files are never deleted.
+
+The pull skips the code, which comes from Git. The add-on works the same for Craft CMS, Laravel, WordPress or any other PHP app. It ships no CLI of its own and stores no credentials. frbit uses its own sign-in and your SSH key.
 
 ## Requirements
 
