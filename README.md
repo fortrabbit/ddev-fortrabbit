@@ -26,9 +26,17 @@ Changed files are overwritten, none are deleted. Neither command moves the code,
 - frbit 1.26 or later, signed in, with an SSH key on the fortrabbit account
 - MySQL in DDEV to push the database; pulling also works with MariaDB. PostgreSQL is not supported
 
+## Installation
+
+```shell
+ddev add-on get fortrabbit/ddev-fortrabbit
+```
+
+Commit the `.ddev` folder. The message after the install lists the missing steps.
+
 ## Setup
 
-1. Install the frbit CLI and sign in: `frbit auth login`. Without a system keychain, for example on headless Linux, set a personal API token as `FRBIT_TOKEN` instead.
+1. [Install the frbit CLI](https://docs.fortrabbit.com/platform/automation/cli/install) and sign in: `frbit auth login`. Without a system keychain, for example on headless Linux, set a personal API token as `FRBIT_TOKEN` instead.
 2. Add the SSH key to the fortrabbit account, if it is not there yet: `frbit ssh-keys add`.
 3. In the project root, link the environment: `frbit link <env-id>`. A repository connected to a fortrabbit app needs no link.
 4. Tell DDEV where the uploads live, relative to the docroot, then restart. In Craft CMS, the filesystems of the volumes set them. List every one; without them, only the database is copied:
@@ -36,12 +44,6 @@ Changed files are overwritten, none are deleted. Neither command moves the code,
    ```shell
    ddev config --upload-dirs=<folder>[,<folder>]
    ddev restart
-   ```
-
-5. Install the add-on and commit the `.ddev` folder:
-
-   ```shell
-   ddev add-on get fortrabbit/ddev-fortrabbit
    ```
 
 ## Usage
