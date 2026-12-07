@@ -3,13 +3,34 @@
 set -eu -o pipefail
 echo "frbit $*" >>"${FAKE_FRBIT_LOG:?}"
 
+# Like frbit: --confirm must repeat the target environment exactly.
+args=" $* "
+case "$args" in
+  *" --confirm "*)
+    confirmed="${args#* --confirm }"; confirmed="${confirmed%% *}"
+    target="${FORTRABBIT_ENVIRONMENT:-en-test11}"
+    if [ "$confirmed" != "$target" ]; then echo "--confirm must exactly match $target" >&2; exit 1; fi
+    ;;
+esac
+
 case "$1 ${2:-}" in
   "link --json")
     if [ "${FAKE_FRBIT_LINKED:-1}" != 1 ]; then
       echo "no environment to link; pass the environment ID: frbit link <env-id>" >&2
       exit 1
     fi
-    echo '{"environment":"en-test11","source":"env","name":"production","sshHost":"en-test11@ssh.eu-w1a.frbit.app","region":"eu-w1a"}'
+    echo '{"environment":"'"${FORTRABBIT_ENVIRONMENT:-en-test11}"'","source":"env","name":"production","sshHost":"en-test11@ssh.eu-w1a.frbit.app","region":"eu-w1a"}'
+    ;;
+  "link --print-id")
+    if [ "${FAKE_FRBIT_LINKED:-1}" != 1 ]; then
+      echo "no environment to link; pass the environment ID: frbit link <env-id>" >&2
+      exit 1
+    fi
+    echo "${FORTRABBIT_ENVIRONMENT:-en-test11}"
+    ;;
+  "db push")
+    case " $* " in *" --confirm "*) ;; *) [ -t 0 ] || { echo "database push requires interactive confirmation; pass --confirm" >&2; exit 1; } ;; esac
+    gzip -dc "${3:?}" >"${FAKE_FRBIT_PUSHED_DB:?}"
     ;;
   "db pull")
     shift 2
@@ -32,6 +53,15 @@ case "$1 ${2:-}" in
     fi
     mkdir -p -- "$path"
     echo "from fortrabbit" >"$path/pulled.txt"
+    ;;
+  "files push")
+    case " $* " in *" --confirm "*) ;; *) [ -t 0 ] || { echo "files push requires interactive confirmation; pass --confirm" >&2; exit 1; } ;; esac
+    while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done
+    path="${2:?}"
+    if [ "$path" = "${FAKE_FRBIT_MISSING:-}" ]; then
+      echo "rsync: change_dir#3 \"/data/www/$(dirname "$path")\" failed: No such file or directory (2)" >&2
+      exit 1
+    fi
     ;;
   *)
     echo "fake frbit: unexpected call: $*" >&2

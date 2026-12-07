@@ -26,6 +26,7 @@ setup() {
   export PATH="${DIR}/tests/testdata/bin:${PATH}"
   export FAKE_FRBIT_LOG="${TESTDIR}/frbit.log"
   export FAKE_FRBIT_LINKED=1
+  export FAKE_FRBIT_PUSHED_DB="${TESTDIR}/pushed.sql"
   : >"${FAKE_FRBIT_LOG}"
 
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
@@ -45,6 +46,16 @@ teardown() {
   else
     [ "${TESTDIR}" != "" ] && rm -rf "${TESTDIR}"
   fi
+}
+
+# Push refuses MariaDB, DDEV's default.
+use_mysql() {
+  run ddev delete -Oy "${PROJNAME}"
+  assert_success
+  run ddev config --database=mysql:8.4
+  assert_success
+  run ddev start -y
+  assert_success
 }
 
 install_addon() {
@@ -75,7 +86,7 @@ install_addon() {
   assert_line "frbit files pull -- storage/app/public"
 }
 
-@test "pull keeps upload folders with spaces or leading dashes whole" {
+@test "pull passes each upload folder to frbit as one argument" {
   set -eu -o pipefail
   run ddev config --docroot="" --upload-dirs="my files,--confirm=en-test11"
   assert_success
@@ -129,6 +140,111 @@ install_addon() {
   assert_output --partial "frbit link <env-id>"
 
   run grep -c "db pull" "${FAKE_FRBIT_LOG}"
+  assert_output "0"
+}
+
+@test "push sends the database and every upload folder" {
+  set -eu -o pipefail
+  install_addon
+  use_mysql
+  run ddev mysql -e "CREATE TABLE local_only (id INT); INSERT INTO local_only VALUES (7);"
+  assert_success
+
+  run ddev push fortrabbit -y --environment=FORTRABBIT_CONFIRM=en-test11
+  assert_success
+
+  run grep -A1 "INSERT INTO .local_only." "${FAKE_FRBIT_PUSHED_DB}"
+  assert_success
+  assert_output --partial "(7)"
+
+  run cat "${FAKE_FRBIT_LOG}"
+  assert_line "frbit db push .ddev/.downloads/db.sql.gz en-test11 --confirm en-test11"
+  assert_line "frbit files push -e en-test11 --confirm en-test11 -- web/uploads"
+  assert_line "frbit files push -e en-test11 --confirm en-test11 -- storage/app/public"
+}
+
+@test "push without upload_dirs sends the database only" {
+  set -eu -o pipefail
+  run ddev config --upload-dirs=""
+  assert_success
+  run ddev restart -y
+  assert_success
+  run ddev add-on get "${DIR}"
+  assert_success
+  use_mysql
+
+  run ddev push fortrabbit -y --environment=FORTRABBIT_CONFIRM=en-test11
+  assert_success
+  assert_output --partial "no upload_dirs set, so no files were pushed"
+
+  run grep -c "files push" "${FAKE_FRBIT_LOG}"
+  assert_output "0"
+  run grep -c "db push" "${FAKE_FRBIT_LOG}"
+  assert_output "1"
+}
+
+@test "push names the upload folder that fails on the environment" {
+  set -eu -o pipefail
+  install_addon
+  export FAKE_FRBIT_MISSING=storage/app/public
+
+  run ddev push fortrabbit -y --skip-db --environment=FORTRABBIT_CONFIRM=en-test11
+  assert_failure
+  assert_output --partial "copying storage/app/public to en-test11 failed, see the message above"
+}
+
+@test "push stops when nothing is linked" {
+  set -eu -o pipefail
+  install_addon
+  export FAKE_FRBIT_LINKED=0
+
+  run ddev push fortrabbit -y --environment=FORTRABBIT_CONFIRM=en-test11
+  assert_failure
+  assert_output --partial "fortrabbit: frbit could not resolve the environment"
+
+  run grep -c "push" "${FAKE_FRBIT_LOG}"
+  assert_output "0"
+}
+
+@test "push without a terminal needs FORTRABBIT_CONFIRM, for the database and for the files" {
+  set -eu -o pipefail
+  install_addon
+  use_mysql
+
+  run ddev push fortrabbit -y
+  assert_failure
+  assert_output --partial "database push requires interactive confirmation"
+
+  run ddev push fortrabbit -y --skip-db
+  assert_failure
+  assert_output --partial "files push requires interactive confirmation"
+
+  run grep -c -- "--confirm" "${FAKE_FRBIT_LOG}"
+  assert_output "0"
+}
+
+@test "push refuses a FORTRABBIT_CONFIRM for another environment" {
+  set -eu -o pipefail
+  install_addon
+  use_mysql
+
+  run ddev push fortrabbit -y --environment=FORTRABBIT_ENVIRONMENT=en-other1,FORTRABBIT_CONFIRM=en-test11
+  assert_failure
+  assert_output --partial "--confirm must exactly match en-other1"
+
+  run test -s "${FAKE_FRBIT_PUSHED_DB}"
+  assert_failure
+}
+
+@test "push refuses MariaDB before replacing anything" {
+  set -eu -o pipefail
+  install_addon
+
+  run ddev push fortrabbit -y --skip-files --environment=FORTRABBIT_CONFIRM=en-test11
+  assert_failure
+  assert_output --partial "pushing the database needs MySQL in DDEV"
+
+  run grep -c "db push" "${FAKE_FRBIT_LOG}"
   assert_output "0"
 }
 

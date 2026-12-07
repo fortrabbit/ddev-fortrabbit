@@ -1,8 +1,14 @@
 #ddev-generated
-# fortrabbit provider for `ddev pull fortrabbit`.
+# fortrabbit provider for `ddev pull fortrabbit` and `ddev push fortrabbit`.
 # Every step runs on the host with the installed frbit CLI, its sign-in and your SSH keys.
 # frbit finds the environment itself: FORTRABBIT_ENVIRONMENT, .fortrabbit/environments.yml, or the branch of a connected repository.
 # To keep your own changes on `ddev add-on get`, delete the first line of this file.
+
+# Shown in DDEV's push warning.
+info_command:
+  service: host
+  command: |
+    cd "${DDEV_APPROOT:-.}" && frbit link --json 2>/dev/null | sed -n 's/.*"environment":"\([^"]*\)".*"name":"\([^"]*\)".*/\1 (\2)/p'
 
 auth_command:
   service: host
@@ -29,5 +35,41 @@ files_import_command:
     IFS=, read -ra dirs <<< "${DDEV_FILES_DIRS}"
     for dir in "${dirs[@]}"; do
       dir="${dir#/var/www/html/}"
+      [ -n "$dir" ] || continue
       frbit files pull -- "$dir" || { echo "fortrabbit: copying $dir failed. Check that upload_dirs lists the upload folders of the project and that they exist on the environment."; exit 1; }
+    done
+
+db_push_command:
+  service: host
+  command: |
+    set -eu -o pipefail
+    env="$(frbit link --print-id)" && [ -n "$env" ] || { echo "fortrabbit: could not read the environment ID, see the message above. Pushing needs frbit 1.26 or later."; exit 1; }
+    # frbit asks to type the environment ID on a terminal; without one, FORTRABBIT_CONFIRM=<env-id> confirms.
+    confirm=()
+    if [ ! -t 0 ] && [ -n "${FORTRABBIT_CONFIRM:-}" ]; then confirm=(--confirm "$FORTRABBIT_CONFIRM"); fi
+    case "${DDEV_DATABASE:-}" in
+      mysql:*) ;;
+      *) echo "fortrabbit: pushing the database needs MySQL in DDEV, as on fortrabbit; this project runs ${DDEV_DATABASE:-an unknown database}. A failed import can leave the remote database half replaced. Switch with ddev utility migrate-database mysql:8.4, or push files only with --skip-db."; exit 1 ;;
+    esac
+    frbit db push .ddev/.downloads/db.sql.gz "$env" ${confirm[@]+"${confirm[@]}"}
+
+files_push_command:
+  service: host
+  command: |
+    set -eu -o pipefail
+    if [ -z "${DDEV_FILES_DIRS:-}" ]; then
+      echo "fortrabbit: no upload_dirs set, so no files were pushed. List the upload folders of the project, relative to the docroot: ddev config --upload-dirs=<folder>[,<folder>]"
+      exit 0
+    fi
+    env="$(frbit link --print-id)" && [ -n "$env" ] || { echo "fortrabbit: could not read the environment ID, see the message above. Pushing needs frbit 1.26 or later."; exit 1; }
+    # frbit asks to type the environment ID on a terminal; without one, FORTRABBIT_CONFIRM=<env-id> confirms.
+    confirm=()
+    if [ ! -t 0 ] && [ -n "${FORTRABBIT_CONFIRM:-}" ]; then confirm=(--confirm "$FORTRABBIT_CONFIRM"); fi
+    IFS=, read -ra dirs <<< "${DDEV_FILES_DIRS}"
+    for dir in "${dirs[@]}"; do
+      dir="${dir#/var/www/html/}"
+      [ -n "$dir" ] || continue
+      frbit files push -e "$env" ${confirm[@]+"${confirm[@]}"} -- "$dir" || { echo "fortrabbit: copying $dir to $env failed, see the message above."; exit 1; }
+      # Typed once for the first folder; the rest follow.
+      confirm=(--confirm "$env")
     done
